@@ -8,7 +8,7 @@ from statistics import median
 from attention.score import CATEGORIES, load, score
 from attention.settings import CORE, MAX_FILES, SKIP, WINDOWS
 
-SWEEP_LIMITS = (10, 30, 100)
+SIZE_LIMITS = (10, 30, 100)
 DEFAULT = (730, MAX_FILES, True)
 _evidence = None
 
@@ -41,7 +41,7 @@ def _rows(job: tuple) -> list[dict]:
 def write_tables(db: Path, out_dir: Path) -> None:
     years = sorted(load(db).snapshots)
     jobs = [(y, w, limit, r) for y in years for w in WINDOWS.values() if (y, w) not in SKIP
-            for limit in SWEEP_LIMITS for r in (True, False)]
+            for limit in SIZE_LIMITS for r in (True, False)]
     with ProcessPoolExecutor(initializer=_start, initargs=(db,)) as pool:
         rows = sorted((row for group in pool.map(_rows, jobs, chunksize=6) for row in group),
                       key=lambda r: (r["scope"], r["year"], r["window_days"], r["max_files"], r["reviewers"]))

@@ -8,14 +8,14 @@
 :root {
   color-scheme: light;
   --surface: #ffffff; --ink: #191919; --muted: #5f5f5f; --line: #dcdcdc; --panel: #f6f6f5;
-  --known: #1b64be; --thin: #84b9f3; --forgotten: #c9c9c6; --unvouched: #f47230; --none: #ffffff;
+  --known: #1b64be; --thin: #84b9f3; --forgotten: #c9c9c6; --unvouched: #f47230;
   --hatch: #8f8f8b; --hatch-hot: #8a3205; --on-known: #ffffff; --on-light: #191919; --ai-known: #191919;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --surface: #191919; --ink: #efefef; --muted: #a8a8a8; --line: #3a3a3a; --panel: #222222;
-    --known: #84b9f3; --thin: #2370cd; --forgotten: #444442; --unvouched: #e76624; --none: #191919;
+    --known: #84b9f3; --thin: #2370cd; --forgotten: #444442; --unvouched: #e76624;
     --hatch: #757572; --hatch-hot: #ffd9c4; --on-known: #191919; --on-light: #efefef; --ai-known: #191919;
   }
 }
@@ -119,7 +119,6 @@ const CATS = [
   { key: 'thin', name: 'Thin', rule: `1 to ${D.rules.knownMin - 1} people` },
   { key: 'forgotten', name: 'Forgotten', rule: 'people once, nobody now' },
   { key: 'unvouched', name: 'Never vouched for', rule: 'only AI-tagged or bot changes' },
-  { key: 'none', name: 'No evidence', rule: 'only very large commits' },
 ];
 const WINDOW_NAMES = { '6m': '6 months', '1y': 'year', '2y': '2 years', '5y': '5 years' };
 const years = Object.keys(D.years).map(Number), core = new RegExp(D.core);
@@ -138,7 +137,7 @@ for (const text of [
   `A person is still active with at least ${D.rules.activeMin} changes written or reviewed in the ${D.rules.activeDays} days before the end of that year.`,
   'Forgotten means people did write or review the file once, but not recently, or they are no longer active.',
   'Never vouched for means every counted change was AI-tagged or made by a bot, and no other person signed off on any of them.',
-  `No evidence means the file was only ever changed in commits touching more than ${D.rules.maxFiles} files. Those commits are not counted. Some are mechanical sweeps, and some are large new features.`,
+  `A commit touching more than ${D.rules.maxFiles} files counts only for the files it created. For the rest it is left out, because many are mechanical sweeps.`,
   'The author of an AI-tagged change is not counted as attention, because the record cannot show how closely they checked it. Reviewers of that change are counted.',
   'AI-tagged means the commit message names an AI tool. Use without a tag is invisible here, so every AI figure is a lower bound.',
 ]) $('rules').append(el('li', text));
@@ -163,7 +162,7 @@ function swatch(cat) {
 }
 const css = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
 let ink = {};
-function readInk() { for (const k of ['known', 'thin', 'forgotten', 'unvouched', 'none', 'hatch', 'hatch-hot', 'surface', 'ink', 'line', 'muted', 'on-known', 'on-light', 'ai-known']) ink[k] = css(k); }
+function readInk() { for (const k of ['known', 'thin', 'forgotten', 'unvouched', 'hatch', 'hatch-hot', 'surface', 'ink', 'line', 'muted', 'on-known', 'on-light', 'ai-known']) ink[k] = css(k); }
 function paint(g, cat, x, y, w, h) {
   const key = CATS[cat].key;
   g.fillStyle = ink[key]; g.fillRect(x, y, w, h);
@@ -176,7 +175,7 @@ function paint(g, cat, x, y, w, h) {
       if (up) { g.moveTo(d - y, y); g.lineTo(d - y - h, y + h); } else { g.moveTo(d + y, y); g.lineTo(d + y + h, y + h); }
     }
     g.stroke();
-  } else if (key === 'none') { g.strokeStyle = ink.hatch; g.setLineDash([2, 2]); g.strokeRect(x + .5, y + .5, w - 1, h - 1); }
+  }
   g.restore();
 }
 
@@ -283,7 +282,7 @@ function drawDetail() {
 
 function drawFolders() {
   const groups = new Map();
-  for (const r of rows) { const g = groups.get(r.folder) || [0, 0, 0, 0, 0]; g[r.cat]++; groups.set(r.folder, g); }
+  for (const r of rows) { const g = groups.get(r.folder) || CATS.map(() => 0); g[r.cat]++; groups.set(r.folder, g); }
   const head = el('tr'); for (const t of ['Folder', 'Files', ...CATS.map(c => c.name)]) head.append(el('th', t, { scope: 'col' }));
   $('folders').tHead.replaceChildren(head);
   $('folders').tBodies[0].replaceChildren(...[...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([name, g]) => {

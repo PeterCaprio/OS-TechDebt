@@ -24,7 +24,7 @@ def test_sensitivity_covers_every_setting_once(tables):
 
 def test_shares_add_up(tables):
     for row in tables["sensitivity"]:
-        parts = [float(row[c]) for c in ("known", "thin", "forgotten", "unvouched", "no_evidence")]
+        parts = [float(row[c]) for c in ("known", "thin", "forgotten", "unvouched")]
         assert sum(parts) == pytest.approx(1, abs=0.001)
         assert float(row["nobody"]) == pytest.approx(sum(parts[2:]), abs=0.001)
 

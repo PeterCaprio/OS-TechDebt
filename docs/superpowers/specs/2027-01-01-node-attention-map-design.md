@@ -1,6 +1,7 @@
 # Human attention map: Node.js pilot
 
-Status: approved by Peter on 2027-01-01.
+Status: approved by Peter on 2027-01-01. Changed by Peter after the first results: the
+commit that created a file always counts, which removed the "No evidence" colour.
 
 Labels used below: **[Peter]** is something Peter decided. **[Call]** is a
 proposal made while writing this, open to change.
@@ -55,7 +56,7 @@ Show: (•) core  ( ) core + tests      Count reviewers: [x]
 │ lib/internal     │ src       │ crypto  │
 │ ███████████▓▓░░  │ ██████▓░░ │ ███████ │
 └──────────────────┴───────────┴─────────┘
-█ known  ▓ thin  ░ forgotten  ✖ never vouched for  · no evidence
+█ known  ▓ thin  ░ forgotten  ✖ never vouched for
 ```
 
 - Each tile is a file, sized by its line count in that year and grouped by folder.
@@ -79,7 +80,8 @@ would reach back to 2014, when only a third of commits named a reviewer.
 
 **Changes that count.** Non-merge commits touching 30 files or fewer
 **[Call]**. Larger sweeps, such as renames and reformatting, touch files without
-anybody studying them. File history is followed through renames, including
+anybody studying them. The commit that created a file always counts, whatever its
+size, because many large commits are new features **[Peter]**. File history is followed through renames, including
 renames made in a sweep.
 
 **Who counts as a person.**
@@ -104,14 +106,14 @@ always labelled as a lower bound.
 | Thin | 1 or 2 people |
 | Forgotten | Nobody now, but a human wrote or reviewed it at some earlier point, or has since gone inactive |
 | Never vouched for | Has counted changes, but every one was AI-tagged or by a bot, and no other human reviewed any of them |
-| No evidence | Only ever touched by sweeping commits, so the record says nothing |
 
 Turning "Count reviewers" off applies these rules to writers alone.
 
 ## What the prototype already showed
 
 Throwaway scripts were run on 50,147 Node commits to check that the map would
-have contrast. They did not follow renames. Core code at the end of 2026:
+have contrast. They did not follow renames, and they used the first version of the
+large-commit rule, which had a "No evidence" colour. Core code at the end of 2026:
 
 | Window | Known | Thin | Forgotten | No evidence |
 |---|---|---|---|---|
@@ -172,8 +174,8 @@ without names, the page and the results note are committed.
   explained, for example by following renames.
 - **Sensitivity:** the results note repeats the main finding with each window, with
   sweep limits of 10, 30 and 100, and with reviewers on and off. The main finding is
-  the change from 2018 to 2026 in the share of core files with nobody (forgotten,
-  never vouched for and no evidence together). If its direction flips under any
+  the change from 2018 to 2026 in the share of core files with nobody (forgotten
+  and never vouched for together). If its direction flips under any
   setting, the note says so first.
 
 ## Deciding whether to continue

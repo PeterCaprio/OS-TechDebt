@@ -76,3 +76,7 @@ def test_page_holds_no_names_or_addresses(tmp_path, seen):
 def test_page_makes_only_the_agreed_claim(seen):
     assert "recorded human attention" in seen["html"].lower()
     assert "lower bound" in seen["html"].lower()
+
+
+def test_legend_has_only_colours_that_can_occur(seen):
+    assert "No evidence" not in seen["summary"]

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from attention.settings import ACTIVE_DAYS, ACTIVE_MIN, KNOWN_MIN, MAX_FILES
 
-CATEGORIES = ("known", "thin", "forgotten", "unvouched", "no_evidence")
+CATEGORIES = ("known", "thin", "forgotten", "unvouched")
 
 
 @dataclass
@@ -63,7 +63,8 @@ def score(ev: Evidence, year: int, window: int, reviewers: bool = True,
     result = []
     for file, path, lines in ev.files[year]:
         past = [p for p in ev.history[file] if p <= last]
-        counted = [p for p in past if ev.commits[p][3] <= max_files]
+        # The commit that created a file always counts: large ones are often new features.
+        counted = [p for p in past if p == past[0] or ev.commits[p][3] <= max_files]
         writers, signers, ai_changes, last_human = set(), set(), 0, None
         for pos in counted:
             _, day, ai, _ = ev.commits[pos]
@@ -79,10 +80,8 @@ def score(ev: Evidence, year: int, window: int, reviewers: bool = True,
         people = len(writers) + len(signers)
         if people:
             category = "known" if people >= KNOWN_MIN else "thin"
-        elif last_human:
-            category = "forgotten"
         else:
-            category = "unvouched" if counted else "no_evidence"
-        recent = [ev.commits[p][0] for p in reversed((counted or past)[-5:])]
+            category = "forgotten" if last_human else "unvouched"
+        recent = [ev.commits[p][0] for p in reversed(counted[-5:])]
         result.append(FileScore(path, lines, category, len(writers), len(signers), ai_changes, last_human, recent))
     return result

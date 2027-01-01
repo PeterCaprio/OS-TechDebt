@@ -77,17 +77,38 @@ def test_reviewers_can_be_left_out(repo, scored):
     assert (got["lib/b.js"].category, got["lib/b.js"].signers) == ("thin", 0)
 
 
-def test_sweeps_leave_no_evidence(repo, scored):
-    repo.commit("2020-06-01", {f"lib/s{n}.js": "1\n" for n in range(31)}, author="Ann")
-    repo.commit("2020-06-01", {f"lib/t{n}.js": "1\n" for n in range(30)}, author="Ann")
-    got = scored()
-    assert got["lib/s1.js"].category == "no_evidence"
-    assert got["lib/t1.js"].category == "thin"
+def test_the_commit_that_created_a_file_counts_whatever_its_size(repo, scored):
+    repo.commit("2020-06-01", {f"lib/s{n}.js": "1\n" for n in range(31)}, author="Ann", reviewers=["Bo", "Cy"])
+    got = scored()["lib/s1.js"]
+    assert (got.category, got.writers, got.signers) == ("known", 1, 2)
 
 
-def test_the_sweep_limit_can_change(repo, scored):
-    repo.commit("2020-06-01", {f"lib/s{n}.js": "1\n" for n in range(31)}, author="Ann")
+def test_a_later_large_commit_does_not_count(repo, scored):
+    files = [f"lib/s{n}.js" for n in range(31)]
+    repo.commit("2018-06-01", {f: "1\n" for f in files}, author="Ann")
+    repo.commit("2020-06-01", {f: "2\n" for f in files}, author="Bo")
+    got = scored()["lib/s1.js"]
+    assert (got.category, got.last_human_day) == ("forgotten", "2018-06-01")
+
+
+def test_a_later_commit_at_the_limit_counts(repo, scored):
+    files = [f"lib/s{n}.js" for n in range(30)]
+    repo.commit("2018-06-01", {f: "1\n" for f in files}, author="Ann")
+    repo.commit("2020-06-01", {f: "2\n" for f in files}, author="Bo")
+    assert scored()["lib/s1.js"].category == "thin"
+
+
+def test_the_large_commit_limit_can_change(repo, scored):
+    files = [f"lib/s{n}.js" for n in range(31)]
+    repo.commit("2018-06-01", {f: "1\n" for f in files}, author="Ann")
+    repo.commit("2020-06-01", {f: "2\n" for f in files}, author="Bo")
     assert scored(max_files=100)["lib/s1.js"].category == "thin"
+
+
+def test_a_large_ai_change_without_a_reviewer_is_unvouched(repo, scored):
+    repo.commit("2020-06-01", {f"lib/s{n}.js": "1\n" for n in range(31)}, author="Ann", trailer=AI)
+    got = scored()["lib/s1.js"]
+    assert (got.category, got.ai_changes) == ("unvouched", 1)
 
 
 def test_history_survives_a_sweeping_rename(repo, scored):
