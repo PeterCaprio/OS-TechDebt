@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{PROJECT}}: recorded human attention</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface: #ffffff; --ink: #191919; --muted: #5f5f5f; --line: #dcdcdc; --panel: #f6f6f5;
+  --known: #1b64be; --thin: #84b9f3; --forgotten: #c9c9c6; --unvouched: #f47230; --none: #ffffff;
+  --hatch: #8f8f8b; --hatch-hot: #8a3205; --on-known: #ffffff; --on-light: #191919; --ai-known: #191919;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #191919; --ink: #efefef; --muted: #a8a8a8; --line: #3a3a3a; --panel: #222222;
+    --known: #84b9f3; --thin: #2370cd; --forgotten: #444442; --unvouched: #e76624; --none: #191919;
+    --hatch: #757572; --hatch-hot: #ffd9c4; --on-known: #191919; --on-light: #efefef; --ai-known: #191919;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 17px; margin: 0 0 8px; }
+p { margin: 0 0 12px; max-width: 72ch; }
+.muted { color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: end; margin: 18px 0 14px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend, .label { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 4px; display: block; }
+label { cursor: pointer; }
+.choices { display: flex; gap: 4px 14px; flex-wrap: wrap; }
+.choices label, .checks label { display: inline-flex; gap: 6px; align-items: center; min-height: 28px; }
+.checks { display: flex; gap: 4px 18px; flex-wrap: wrap; }
+input { accent-color: var(--known); }
+input:disabled + span { color: var(--muted); text-decoration: line-through; }
+#year { width: 240px; display: block; }
+#yearLabel { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); gap: 10px 20px; margin: 0 0 14px; }
+#summary div { display: grid; grid-template-columns: 20px 1fr; column-gap: 8px; align-items: start; }
+#summary svg { margin-top: 3px; }
+#summary b { display: block; }
+#summary span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; display: block; }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; }
+#mapWrap { position: relative; overflow: hidden; align-self: start; }
+#map { display: block; width: 100%; height: 600px; cursor: pointer; }
+#hover, #picked { position: absolute; pointer-events: none; display: none; border: 2px solid var(--ink); }
+#tip { position: absolute; pointer-events: none; display: none; background: var(--ink); color: var(--surface);
+  padding: 6px 9px; border-radius: 4px; font-size: 13px; max-width: 300px; overflow-wrap: anywhere; z-index: 2; }
+#detail { background: var(--panel); padding: 14px 16px; border-radius: 6px; align-self: start; overflow-wrap: anywhere; }
+#detail dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0; }
+#detail dt { color: var(--muted); } #detail dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+#detail ul { margin: 4px 0 0; padding-left: 18px; }
+a { color: inherit; }
+.tables { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; margin-top: 32px; }
+.scroll { max-height: 420px; overflow: auto; border-top: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+thead th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; text-align: left;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--known); outline-offset: 2px; }
+#files ul { list-style: none; margin: 0; padding: 0; }
+#files li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+#files li span { color: var(--muted); white-space: nowrap; }
+.rules { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 18px; }
+.rules li { max-width: 72ch; margin-bottom: 4px; }
+@media (max-width: 860px) {
+  .stage, .tables { grid-template-columns: minmax(0, 1fr); }
+  #map { height: 440px; }
+  #year { width: min(300px, 80vw); }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>{{PROJECT}}: recorded human attention</h1>
+<p>Each tile is a file, sized by its lines of code. Its colour shows how many people who are still active
+wrote or signed off on a change to it. This is what the record shows, not proof that anyone read the code closely.</p>
+
+<div class="controls">
+  <div><label class="label" for="year">End of <span id="yearLabel"></span></label><input id="year" type="range" step="1"></div>
+  <fieldset><legend>Count changes from the last</legend><div class="choices" id="windows"></div></fieldset>
+  <fieldset><legend>Show</legend><div class="choices">
+    <label><input type="radio" name="scope" value="core" checked><span>Core code</span></label>
+    <label><input type="radio" name="scope" value="all"><span>Core and tests</span></label></div></fieldset>
+  <div class="checks">
+    <label><input type="checkbox" id="reviewers" checked><span>Count reviewers</span></label>
+    <label><input type="checkbox" id="ai"><span>Outline AI-tagged changes</span></label></div>
+</div>
+
+<div id="summary" aria-live="polite"></div>
+<p class="muted" id="aiNote"></p>
+
+<div class="stage">
+  <div id="mapWrap"><canvas id="map" role="img" aria-label="Map of files. The folder table below holds the same information."></canvas>
+    <div id="hover"></div><div id="picked"></div><div id="tip"></div></div>
+  <section id="detail" aria-live="polite"><h2>Pick a file</h2><p class="muted">Select a tile, or a file from the folder list below, to see the evidence behind its colour.</p></section>
+</div>
+
+<div class="tables">
+  <section><h2>Folders</h2><div class="scroll"><table id="folders"><thead></thead><tbody></tbody></table></div></section>
+  <section><h2 id="filesTitle">Files</h2><div class="scroll" id="files"><p class="muted" style="padding-top:8px">Select a folder to list its files.</p></div></section>
+</div>
+
+<section class="rules"><h2>How files are coloured</h2><ul id="rules"></ul></section>
+</main>
+<script id="data" type="text/plain">{{DATA}}</script>
+<script>
+(async () => {
+'use strict';
+const bytes = Uint8Array.from(atob(document.getElementById('data').textContent), c => c.charCodeAt(0));
+const D = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+const $ = id => document.getElementById(id);
+const CATS = [
+  { key: 'known', name: 'Known', rule: `${D.rules.knownMin} or more people` },
+  { key: 'thin', name: 'Thin', rule: `1 to ${D.rules.knownMin - 1} people` },
+  { key: 'forgotten', name: 'Forgotten', rule: 'people once, nobody now' },
+  { key: 'unvouched', name: 'Never vouched for', rule: 'only AI-tagged or bot changes' },
+  { key: 'none', name: 'No evidence', rule: 'only very large commits' },
+];
+const WINDOW_NAMES = { '6m': '6 months', '1y': 'year', '2y': '2 years', '5y': '5 years' };
+const years = Object.keys(D.years).map(Number), core = new RegExp(D.core);
+const plural = (n, one) => `${n.toLocaleString('en')} ${one}${n === 1 ? '' : 's'}`;
+const el = (tag, text, props) => Object.assign(document.createElement(tag), text == null ? {} : { textContent: text }, props);
+let tiles = [], rows = [], picked = null, folder = null;
+
+$('year').min = years[0]; $('year').max = years.at(-1); $('year').value = years.at(-1);
+for (const w of D.windows) {
+  const label = el('label'), input = el('input', null, { type: 'radio', name: 'window', value: w, checked: w === '2y' });
+  label.append(input, el('span', WINDOW_NAMES[w])); $('windows').append(label);
+}
+const windowInput = w => document.querySelector(`input[name=window][value="${w}"]`);
+for (const text of [
+  `Known means ${D.rules.knownMin} or more people, and thin means fewer. Each person counts once per file.`,
+  `A person is still active with at least ${D.rules.activeMin} changes written or reviewed in the ${D.rules.activeDays} days before the end of that year.`,
+  'Forgotten means people did write or review the file once, but not recently, or they are no longer active.',
+  'Never vouched for means every counted change was AI-tagged or made by a bot, and no other person signed off on any of them.',
+  `No evidence means the file was only ever changed in commits touching more than ${D.rules.maxFiles} files. Those commits are not counted. Some are mechanical sweeps, and some are large new features.`,
+  'The author of an AI-tagged change is not counted as attention, because the record cannot show how closely they checked it. Reviewers of that change are counted.',
+  'AI-tagged means the commit message names an AI tool. Use without a tag is invisible here, so every AI figure is a lower bound.',
+]) $('rules').append(el('li', text));
+
+function view() {
+  const year = +$('year').value;
+  for (const w of D.windows) windowInput(w).disabled = D.skip.some(([y, k]) => y === year && k === w);
+  if (document.querySelector('input[name=window]:checked').disabled) windowInput('2y').checked = true;
+  const w = D.windows.indexOf(document.querySelector('input[name=window]:checked').value);
+  const reviewers = $('reviewers').checked, all = document.querySelector('input[name=scope]:checked').value === 'all';
+  $('yearLabel').textContent = year;
+  rows = D.years[year].map(([p, lines, codes, counts, lastOn, lastOff, recent]) => ({
+    path: D.paths[p], lines, cat: +codes[2 * w + (reviewers ? 0 : 1)], writers: counts[3 * w],
+    signers: reviewers ? counts[3 * w + 1] : null, ai: counts[3 * w + 2], last: reviewers ? lastOn : lastOff, recent,
+  })).filter(r => all || core.test(r.path));
+  for (const r of rows) r.folder = r.path.split('/').slice(0, Math.min(2, r.path.split('/').length - 1)).join('/');
+}
+
+function swatch(cat) {
+  const c = el('canvas', null, { width: 40, height: 40 }); c.style.cssText = 'width:20px;height:20px;margin-top:2px';
+  const g = c.getContext('2d'); g.scale(2, 2); paint(g, cat, .5, .5, 19, 19); c.setAttribute('aria-hidden', 'true'); return c;
+}
+const css = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
+let ink = {};
+function readInk() { for (const k of ['known', 'thin', 'forgotten', 'unvouched', 'none', 'hatch', 'hatch-hot', 'surface', 'ink', 'line', 'muted', 'on-known', 'on-light', 'ai-known']) ink[k] = css(k); }
+function paint(g, cat, x, y, w, h) {
+  const key = CATS[cat].key;
+  g.fillStyle = ink[key]; g.fillRect(x, y, w, h);
+  if (w < 4 || h < 4) return;
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.lineWidth = 1;
+  if (key === 'forgotten' || key === 'unvouched') {
+    g.strokeStyle = ink[key === 'forgotten' ? 'hatch' : 'hatch-hot']; g.beginPath();
+    const up = key === 'forgotten', step = 7;
+    for (let d = Math.floor((x + (up ? y : -y - h)) / step) * step; d < x + w + (up ? y + h : -y) + step; d += step) {
+      if (up) { g.moveTo(d - y, y); g.lineTo(d - y - h, y + h); } else { g.moveTo(d + y, y); g.lineTo(d + y + h, y + h); }
+    }
+    g.stroke();
+  } else if (key === 'none') { g.strokeStyle = ink.hatch; g.setLineDash([2, 2]); g.strokeRect(x + .5, y + .5, w - 1, h - 1); }
+  g.restore();
+}
+
+function squarify(items, x, y, w, h, put) {
+  items = items.filter(i => i.size > 0).sort((a, b) => b.size - a.size);
+  let left = items.reduce((s, i) => s + i.size, 0), at = 0;
+  while (at < items.length && w > 0 && h > 0) {
+    const side = Math.min(w, h), scale = w * h / left;
+    let row = [], sum = 0, best = Infinity;
+    while (at + row.length < items.length) {
+      const next = items[at + row.length].size * scale, total = sum + next;
+      const big = row.length ? row[0].size * scale : next;
+      const worst = Math.max(side * side * big / (total * total), total * total / (side * side * next));
+      if (worst > best) break;
+      best = worst; sum = total; row.push(items[at + row.length]);
+    }
+    const thick = sum / side; let run = 0;
+    for (const item of row) {
+      const len = item.size * scale / thick;
+      if (w >= h) put(item, x, y + run, thick, len); else put(item, x + run, y, len, thick);
+      run += len; left -= item.size;
+    }
+    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+    at += row.length;
+  }
+}
+
+function tree(files) {
+  const root = { dirs: new Map(), files: [], size: 0, name: '' };
+  for (const r of files) {
+    let node = root; const parts = r.path.split('/'), size = Math.max(r.lines, 1);
+    root.size += size;
+    for (const part of parts.slice(0, -1)) {
+      if (!node.dirs.has(part)) node.dirs.set(part, { dirs: new Map(), files: [], size: 0, name: (node.name ? node.name + '/' : '') + part });
+      node = node.dirs.get(part); node.size += size;
+    }
+    node.files.push({ row: r, size });
+  }
+  return root;
+}
+
+function drawMap() {
+  const canvas = $('map'), { width, height } = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+  const g = canvas.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, width, height);
+  tiles = []; const showAi = $('ai').checked, outlines = [];
+  const place = (node, x, y, w, h, depth) => squarify([...node.dirs.values(), ...node.files], x, y, w, h, (item, x, y, w, h) => {
+    if (item.row) {
+      const gap = Math.min(w, h) > 5 ? 1 : Math.min(w, h) > 2 ? .5 : 0;
+      paint(g, item.row.cat, x, y, w - gap, h - gap);
+      if (showAi && item.row.ai) outlines.push([x, y, w - gap, h - gap, item.row.cat ? ink.ink : ink['ai-known']]);
+      tiles.push({ x, y, w, h, row: item.row });
+      if (w > 58 && h > 18) {
+        const name = item.row.path.split('/').pop(); g.font = '12px system-ui, sans-serif';
+        const size = g.measureText(name).width;
+        if (size < w - 10) {
+          const plain = item.row.cat === 0 || item.row.cat === 1;
+          if (!plain) { g.fillStyle = ink.surface; g.fillRect(x + 3, y + 3, size + 6, 16); }
+          g.fillStyle = item.row.cat === 0 ? ink['on-known'] : plain ? ink['on-light'] : ink.ink; g.fillText(name, x + 6, y + 15);
+        }
+      }
+      return;
+    }
+    const title = depth < 2 ? w > 46 && h > 44 : depth === 2 && w > 80 && h > 60, pad = depth < 2 && Math.min(w, h) > 24 ? 2 : 0, top = title ? 17 : pad;
+    if (title) {
+      g.font = '600 12px system-ui, sans-serif'; g.fillStyle = ink.ink;
+      let name = item.name; while (name && g.measureText(name).width > w - 8) name = name.includes('/') ? name.slice(name.indexOf('/') + 1) : '';
+      g.fillText(name, x + 2, y + 13);
+    }
+    place(item, x + pad / 2, y + top, w - pad, h - top - pad / 2, depth + 1);
+  });
+  place(tree(rows), 0, 0, width, height, 0);
+  g.lineWidth = 2;
+  for (const [x, y, w, h, colour] of outlines) if (w > 4 && h > 4) { g.strokeStyle = colour; g.strokeRect(x + 1, y + 1, w - 2, h - 2); }
+}
+
+const outline = (box, t) => { box.style.display = t ? 'block' : 'none'; if (t) Object.assign(box.style, { left: t.x + 'px', top: t.y + 'px', width: Math.max(t.w, 4) + 'px', height: Math.max(t.h, 4) + 'px' }); };
+const tileAt = e => { const b = $('map').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; return tiles.find(t => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h); };
+
+function drawSummary() {
+  const total = rows.reduce((s, r) => s + r.lines, 0) || 1;
+  $('summary').replaceChildren(...CATS.map((c, n) => {
+    const mine = rows.filter(r => r.cat === n), lines = mine.reduce((s, r) => s + r.lines, 0), box = el('div'), text = el('section');
+    text.append(el('b', c.name), el('span', `${plural(mine.length, 'file')}, ${(100 * mine.length / (rows.length || 1)).toFixed(1)}%`),
+      el('span', `${(100 * lines / total).toFixed(1)}% of lines`), el('span', c.rule));
+    box.append(swatch(n), text); return box;
+  }));
+  const ai = rows.filter(r => r.ai).length;
+  $('aiNote').textContent = `${plural(ai, 'file')} (${(100 * ai / (rows.length || 1)).toFixed(1)}%) had an AI-tagged change in this window. This is a lower bound.`;
+}
+
+function drawDetail() {
+  const r = rows.find(r => r.path === picked), box = $('detail');
+  outline($('picked'), r && tiles.find(t => t.row === r));
+  if (!picked) return;
+  if (!r) { box.replaceChildren(el('h2', picked), el('p', 'This file is not in the current view.', { className: 'muted' })); return; }
+  const list = el('dl'), add = (k, v) => list.append(el('dt', k), el('dd', v));
+  add('Colour', CATS[r.cat].name); add('Lines', r.lines.toLocaleString('en')); add('People who wrote it', r.writers);
+  add('Others who signed off', r.signers == null ? 'not counted' : r.signers); add('AI-tagged changes', r.ai); add('Last human change', r.last || 'none recorded');
+  const commits = el('ul');
+  for (const n of r.recent) { const li = el('li'); li.append(el('a', D.shas[n], { href: `${D.repo}/commit/${D.shas[n]}`, target: '_blank', rel: 'noreferrer' })); commits.append(li); }
+  box.replaceChildren(el('h2', r.path), list, el('b', 'Recent commits'), commits);
+}
+
+function drawFolders() {
+  const groups = new Map();
+  for (const r of rows) { const g = groups.get(r.folder) || [0, 0, 0, 0, 0]; g[r.cat]++; groups.set(r.folder, g); }
+  const head = el('tr'); for (const t of ['Folder', 'Files', ...CATS.map(c => c.name)]) head.append(el('th', t, { scope: 'col' }));
+  $('folders').tHead.replaceChildren(head);
+  $('folders').tBodies[0].replaceChildren(...[...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([name, g]) => {
+    const tr = el('tr'), td = el('td'), total = g.reduce((a, b) => a + b);
+    td.append(el('button', name, { type: 'button', onclick: () => { folder = name; drawFiles(); } }));
+    tr.append(td, el('td', total.toLocaleString('en')), ...g.map(n => el('td', n ? `${Math.round(100 * n / total) || '<1'}%` : '–'))); return tr;
+  }));
+}
+function drawFiles() {
+  if (!folder) return;
+  const mine = rows.filter(r => r.folder === folder); $('filesTitle').textContent = `Files in ${folder}`;
+  const list = el('ul');
+  for (const r of mine) { const li = el('li'); li.append(el('button', r.path.slice(folder.length + 1), { type: 'button', onclick: () => { picked = r.path; drawDetail(); } }), el('span', CATS[r.cat].name)); list.append(li); }
+  $('files').replaceChildren(mine.length ? list : el('p', 'No files here in this view.', { className: 'muted' }));
+}
+function draw() { readInk(); view(); drawSummary(); drawMap(); drawDetail(); drawFolders(); drawFiles(); outline($('hover')); $('tip').style.display = 'none'; }
+
+document.querySelector('.controls').addEventListener('input', draw);
+$('map').addEventListener('pointermove', e => {
+  const t = tileAt(e), tip = $('tip'); outline($('hover'), t); tip.style.display = t ? 'block' : 'none'; if (!t) return;
+  tip.textContent = `${t.row.path}: ${CATS[t.row.cat].name.toLowerCase()}, ${plural(t.row.writers + (t.row.signers || 0), 'person').replace('persons', 'people')}`;
+  const b = $('map').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  tip.style.left = Math.max(0, Math.min(x + 14, b.width - tip.offsetWidth)) + 'px'; tip.style.top = (y > b.height - 70 ? y - tip.offsetHeight - 10 : y + 16) + 'px';
+});
+$('map').addEventListener('pointerleave', () => { outline($('hover')); $('tip').style.display = 'none'; });
+$('map').addEventListener('click', e => { const t = tileAt(e); if (t) { picked = t.row.path; drawDetail(); } });
+let timer; addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(draw, 80); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+draw(); document.body.dataset.ready = '1';
+})();
+</script>
+</body>
+</html>
