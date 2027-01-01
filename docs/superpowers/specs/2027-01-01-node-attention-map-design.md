@@ -1,6 +1,6 @@
 # Human attention map: Node.js pilot
 
-Status: draft, waiting for approval. Nothing described here has been built.
+Status: approved by Peter on 2027-01-01.
 
 Labels used below: **[Peter]** is something Peter decided. **[Call]** is a
 proposal made while writing this, open to change.
